@@ -1,5 +1,7 @@
 # SnapLink — Instant Image & Screenshot to Direct Link
 
+![Preview SnapLink](preview.png)
+
 Aplikasi web ringan untuk mengubah foto dan screenshot menjadi *direct link* publik (`.png`, `.jpg`, `.webp`, `.gif`) yang siap dikirim ke AI (seperti ChatGPT saat terkena batas upload gambar) tanpa API key pihak ketiga.
 
 Dibangun dengan arsitektur **serverless** menggunakan **Cloudflare Workers** dan **Cloudflare R2 Object Storage**.
