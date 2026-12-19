@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SnapLink — Foto & Screenshot ke Link AI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col items-center p-4 sm:p-8">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-emerald-600 text-white px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium transition-opacity"></div>
+
+  <div class="w-full max-w-2xl space-y-6">
+    <!-- Header -->
+    <div class="text-center space-y-1">
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight bg-gradient-to-r from-indigo-400 to-emerald-400 bg-clip-text text-transparent">
+        SnapLink
+      </h1>
+      <p class="text-slate-400 text-sm">Ubah foto & screenshot jadi direct link siap tempel ke ChatGPT</p>
+    </div>
+
+    <!-- Endpoint Config -->
+    <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center gap-2">
+      <label class="text-xs font-medium text-slate-400 shrink-0">Endpoint Worker:</label>
+      <input
+        id="endpointInput"
+        type="text"
+        value="https://snaplink-api.<username-anda>.workers.dev"
+        class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+      />
+    </div>
+
+    <!-- Drop Zone -->
+    <div
+      id="dropZone"
+      class="border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-slate-900/50 rounded-2xl p-8 text-center cursor-pointer transition-colors"
+    >
+      <input id="fileInput" type="file" accept="image/*" class="hidden" />
+      <div class="space-y-2 pointer-events-none">
+        <div class="text-3xl">📸</div>
+        <p class="text-sm font-medium text-slate-200">
+          Klik untuk pilih gambar, seret ke sini, atau tekan <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-xs">Ctrl+V</kbd>
+        </p>
+        <p class="text-xs text-slate-500">PNG, JPEG, WebP, GIF • Maks 10 MB</p>
+      </div>
+    </div>
+
+    <!-- Preview & Compression -->
+    <div id="previewBox" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+      <div class="flex flex-col sm:flex-row gap-4 items-center">
+        <img id="previewImg" src="" alt="Preview" class="w-32 h-32 object-contain bg-slate-950 rounded-lg border border-slate-800" />
+        <div class="flex-1 w-full space-y-3">
+          <div class="text-xs text-slate-400 space-y-1">
+            <p id="fileInfo" class="font-medium text-slate-200 truncate">-</p>
+            <p id="fileMeta">-</p>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs text-slate-400">
+              <span>Kualitas Kompresi (JPG/WebP)</span>
+              <span id="qualityVal">90%</span>
+            </div>
+            <input id="qualitySlider" type="range" min="0.5" max="1" step="0.05" value="0.9" class="w-full accent-indigo-500" />
+          </div>
+          <div class="space-y-1">
+            <label class="text-xs text-slate-400">Hapus otomatis setelah</label>
+            <select id="ttlSelect" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+            <option value="30d" selected>30 Hari</option>
+            <option value="15d">15 Hari</option>
+            <option value="7d">7 Hari</option>
+            <option value="1d">1 Hari</option>
+            <option value="1h">1 Jam</option>
+            </select>
+          </div>
+          <button
+            id="uploadBtn"
+            class="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-medium py-2.5 px-4 rounded-xl text-sm transition-colors"
+          >
+            Upload & Buat Link
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result Box -->
+    <div id="resultBox" class="hidden bg-slate-900 border border-emerald-500/40 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-semibold text-emerald-400 uppercase tracking-wide">Berhasil Diupload!</span>
+        <a id="openNewTab" href="#" target="_blank" class="text-xs text-indigo-400 hover:underline">Buka di Tab Baru ↗</a>
+      </div>
+
+      <!-- Direct Link -->
+      <div class="space-y-1">
+        <label class="text-xs text-slate-400">Direct Link</label>
+        <div class="flex gap-2">
+          <input id="directUrl" readonly class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-emerald-300" />
+          <button onclick="copyField('directUrl', 'Direct link disalin!')" class="bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-xs font-medium">Salin</button>
+        </div>
+      </div>
+
+      <!-- Prompt ChatGPT -->
+      <div class="space-y-1">
+        <label class="text-xs text-slate-400">Siap Tempel ke ChatGPT</label>
+        <div class="flex gap-2">
+          <input id="aiPrompt" readonly class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200" />
+          <button onclick="copyField('aiPrompt', 'Prompt ChatGPT disalin!')" class="bg-indigo-600 hover:bg-indigo-500 px-3 py-2 rounded-lg text-xs font-medium">Salin</button>
+        </div>
+      </div>
+
+      <!-- Markdown & HTML -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+        <button onclick="copyText(`![image](${document.getElementById('directUrl').value})`, 'Markdown disalin!')" class="bg-slate-800 hover:bg-slate-700 py-2 rounded-lg text-xs font-medium">Salin Markdown</button>
+        <button onclick="copyText(`<img src=\"${document.getElementById('directUrl').value}\" alt=\"image\">`, 'Tag HTML disalin!')" class="bg-slate-800 hover:bg-slate-700 py-2 rounded-lg text-xs font-medium">Salin HTML</button>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="bg-slate-900/60 border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold text-slate-300">Riwayat Upload Lokal</h2>
+        <button id="clearHistoryBtn" class="text-xs text-rose-400 hover:underline">Hapus Semua</button>
+      </div>
+      <div id="historyList" class="space-y-2 text-xs text-slate-500">Belum ada riwayat.</div>
+    </div>
+  </div>
+
+  <script>
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const previewBox = document.getElementById('previewBox');
+    const previewImg = document.getElementById('previewImg');
+    const fileInfo = document.getElementById('fileInfo');
+    const fileMeta = document.getElementById('fileMeta');
+    const qualitySlider = document.getElementById('qualitySlider');
+    const qualityVal = document.getElementById('qualityVal');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const resultBox = document.getElementById('resultBox');
+    const endpointInput = document.getElementById('endpointInput');
+    const historyList = document.getElementById('historyList');
+
+    let selectedFile = null;
+
+    function showToast(msg, isError = false) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.className = `fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg shadow-lg text-sm font-medium ${isError ? 'bg-rose-600' : 'bg-emerald-600'} text-white`;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    function copyText(text, msg) {
+      navigator.clipboard.writeText(text).then(() => showToast(msg));
+    }
+
+    function copyField(id, msg) {
+      const el = document.getElementById(id);
+      copyText(el.value, msg);
+    }
+
+    function handleFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('File harus berupa gambar!', true);
+        return;
+      }
+      selectedFile = file;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        previewImg.src = e.target.result;
+        previewBox.classList.remove('hidden');
+        resultBox.classList.add('hidden');
+        fileInfo.textContent = file.name || 'screenshot.png';
+        fileMeta.textContent = `${(file.size / 1024).toFixed(1)} KB • ${file.type}`;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-indigo-500');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-indigo-500'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-indigo-500');
+      handleFile(e.dataTransfer.files[0]);
+    });
+
+    // Paste Ctrl+V
+    window.addEventListener('paste', (e) => {
+      const items = e.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          handleFile(item.getAsFile());
+          showToast('Gambar ditempel dari clipboard!');
+          break;
+        }
+      }
+    });
+
+    qualitySlider.addEventListener('input', () => {
+      qualityVal.textContent = `${Math.round(qualitySlider.value * 100)}%`;
+    });
+
+    async function maybeCompress(file) {
+      const quality = parseFloat(qualitySlider.value);
+      if (quality >= 1 || file.type === 'image/gif' || file.type === 'image/png') return file;
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          canvas.getContext('2d').drawImage(img, 0, 0);
+          canvas.toBlob((blob) => {
+            if (!blob) return resolve(file);
+            resolve(new File([blob], file.name || 'image.jpg', { type: file.type }));
+          }, file.type, quality);
+        };
+        img.onerror = () => resolve(file);
+        img.src = URL.createObjectURL(file);
+      });
+    }
+
+    uploadBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+      const base = endpointInput.value.trim().replace(/\/+$/, '');
+      if (!base) {
+        showToast('Endpoint Worker tidak boleh kosong', true);
+        return;
+      }
+
+      uploadBtn.disabled = true;
+      uploadBtn.textContent = 'Mengupload...';
+
+      try {
+        const fileToUpload = await maybeCompress(selectedFile);
+        const formData = new FormData();
+        formData.append('file', fileToUpload);
+        formData.append('ttl', document.getElementById('ttlSelect').value);
+        const res = await fetch(`${base}/upload`, {
+          method: 'POST',
+          body: formData
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.url) {
+          throw new Error(data.error || `Gagal upload (HTTP ${res.status})`);
+        }
+
+        document.getElementById('directUrl').value = data.url;
+        document.getElementById('aiPrompt').value = `Buka link ini dan lihat gambarnya: ${data.url}`;
+        document.getElementById('openNewTab').href = data.url;
+        resultBox.classList.remove('hidden');
+
+        saveHistory({ name: data.name || selectedFile.name || 'gambar', url: data.url, time: new Date().toLocaleString('id-ID') });
+        showToast('Berhasil diupload!');
+      } catch (err) {
+        showToast(err.message || 'Gagal terhubung ke Worker', true);
+      } finally {
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = 'Upload & Buat Link';
+      }
+    });
+
+    function getHistory() {
+      return JSON.parse(localStorage.getItem('snaplink_history') || '[]');
+    }
+
+    function saveHistory(item) {
+      const list = getHistory();
+      list.unshift(item);
+      localStorage.setItem('snaplink_history', JSON.stringify(list.slice(0, 20)));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = getHistory();
+      if (!list.length) {
+        historyList.innerHTML = 'Belum ada riwayat.';
+        return;
+      }
+      historyList.innerHTML = list.map((item, idx) => `
+        <div class="flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-lg p-2">
+          <div class="min-w-0">
+            <a href="${item.url}" target="_blank" class="text-indigo-400 hover:underline truncate block">${item.url}</a>
+            <span class="text-[11px] text-slate-500">${item.time}</span>
+          </div>
+          <div class="flex gap-1 shrink-0">
+            <button onclick="copyText('${item.url}', 'Link disalin!')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1 rounded">Salin</button>
+            <button onclick="deleteHistory(${idx})" class="bg-rose-950 hover:bg-rose-900 text-rose-300 px-2 py-1 rounded">Hapus</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function deleteHistory(idx) {
+      const list = getHistory();
+      list.splice(idx, 1);
+      localStorage.setItem('snaplink_history', JSON.stringify(list));
+      renderHistory();
+    }
+
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+      localStorage.removeItem('snaplink_history');
+      renderHistory();
+    });
+
+    renderHistory();
+  </script>
+</body>
+</html>
